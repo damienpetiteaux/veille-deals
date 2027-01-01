@@ -1,0 +1,43 @@
+name: Veille Deals vers Discord
+
+on:
+  schedule:
+    # Vérifie toutes les 15 minutes de 7h à minuit environ (heure de France)
+    - cron: '*/15 6-22 * * *'
+  workflow_dispatch: # Permet de lancer un test manuel en 1 clic
+
+permissions:
+  contents: write
+
+jobs:
+  check-deals:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Installer les dépendances
+        run: |
+          pip install requests playwright
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Vérifier les nouveaux deals
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python watcher.py
+
+      - name: Sauvegarder l'historique des deals vus
+        run: |
+          git config user.name "Deals Watcher Bot"
+          git config user.email "bot@users.noreply.github.com"
+          if [ -n "$(git status --porcelain seen_deals.json)" ]; then
+            git add seen_deals.json
+            git commit -m "Mise à jour des deals vus"
+            git push
+          fi
